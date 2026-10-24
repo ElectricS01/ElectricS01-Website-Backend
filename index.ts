@@ -5,7 +5,6 @@ import cryptoRandomString from "crypto-random-string"
 import * as OTPAuth from "otpauth"
 import QRCode from "qrcode"
 import { WebSocketServer } from "ws"
-import multer from "multer"
 import {
   generateRegistrationOptions,
   verifyRegistrationResponse
@@ -16,7 +15,7 @@ import { Op, UniqueConstraintError } from "sequelize"
 import packageJson from "./package.json"
 
 import { Embed } from "./types/embeds"
-import { RequestUser, RequestUserFile } from "./types/express"
+import { RequestUser } from "./types/express"
 import { AuthWebSocket } from "./types/sockets"
 import { Challenge } from "./types/challange"
 
@@ -41,6 +40,7 @@ import {
 } from "./lib/validator"
 
 import authRoutes from "./routes/auth"
+import uploadsRoutes from "./routes/uploads"
 
 import Messages from "./models/messages"
 import Scores from "./models/scores"
@@ -51,30 +51,19 @@ import Feedback from "./models/feedback"
 import Chats from "./models/chats"
 import ChatAssociations from "./models/chatAssociations"
 import Notifications from "./models/notifications"
-import Uploads from "./models/uploads"
 import Passkeys from "./models/passkeys"
 import Reactions from "./models/reactions"
 import EncryptedMessageKeys from "./models/encryptedMessageKeys"
 
 import * as process from "node:process"
-import path from "node:path"
 import { ChatType } from "./types/chat"
 import { EncryptionType } from "./types/user"
 
+// eslint-disable-next-line no-unused-expressions
 sequelize
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const express = require("express")
-
-const storage = multer.diskStorage({
-  destination: "uploads/",
-  filename: (_, file, cb) => {
-    cb(
-      null,
-      cryptoRandomString({ length: 12 }) + path.extname(file.originalname)
-    )
-  }
-})
-const upload = multer({ storage })
 
 const app = express()
 const port = 24555
@@ -187,6 +176,8 @@ app.use(
 app.use("/api", authRoutes)
 
 app.use(auth)
+
+app.use("/api/uploads", uploadsRoutes)
 
 app.post("/api/logout", async (req: RequestUser, res: Response) => {
   await req.session.destroy()
@@ -1585,35 +1576,6 @@ app.post("/api/read-new/:id", async (req: RequestUser, res: Response) => {
   })
   return res.sendStatus(204)
 })
-
-app.post(
-  "/api/upload",
-  upload.single("attachment"),
-  async (req: RequestUserFile, res: Response) => {
-    if (req.user.id !== 1) {
-      return res.status(400).json({
-        message: "You don't have access to images"
-      })
-    }
-
-    if (!req.file) {
-      return res.status(400).json({
-        message: "No files uploaded"
-      })
-    }
-
-    await Uploads.create({
-      fileName: req.file.filename,
-      name: req.file.originalname,
-      size: req.file.size,
-      userId: req.user.id
-    })
-
-    return res.status(201).json({
-      message: req.file.filename
-    })
-  }
-)
 
 app.post("/api/delete-passkey/:id", async (req: RequestUser, res: Response) => {
   if (!(await verifyPassword(req, res))) return
