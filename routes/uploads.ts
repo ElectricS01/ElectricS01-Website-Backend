@@ -44,15 +44,16 @@ router.post(
       })
     }
 
-    await Uploads.create({
+    const upload = await Uploads.create({
       fileName: req.file.filename,
       name: req.file.originalname,
       size: req.file.size,
+      type: req.file.mimetype,
       userId: (req as RequestUserFile).user.id
     })
 
-    return res.status(201).json({
-      message: req.file.filename
+    return res.status(200).json({
+      upload
     })
   }
 )
@@ -68,8 +69,13 @@ router.delete("/:id", async (req: Request, res: Response) => {
   if (!upload) {
     return res.status(404).json({ message: "Upload not found" })
   }
-
-  await unlink(path.join("uploads", upload.fileName))
+  try {
+    await unlink(path.join("uploads", upload.fileName))
+  } catch (err: unknown) {
+    if (!(err instanceof Error) || !("code" in err) || err.code !== "ENOENT") {
+      throw err
+    }
+  }
   await upload.destroy()
 
   return res.sendStatus(204)

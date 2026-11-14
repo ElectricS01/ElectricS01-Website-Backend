@@ -22,5 +22,10 @@ export default class Uploads extends Model {
   @Column({
     allowNull: false
   })
+  declare type: string
+
+  @Column({
+    allowNull: false
+  })
   declare size: number
 }
