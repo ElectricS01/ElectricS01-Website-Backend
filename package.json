@@ -1,6 +1,6 @@
 {
   "name": "electrics01-website-backend",
-  "version": "1.125.0",
+  "version": "1.126.1",
   "private": true,
   "main": "index.ts",
   "scripts": {
