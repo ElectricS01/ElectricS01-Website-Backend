@@ -41,6 +41,7 @@ import {
 
 import authRoutes from "./routes/auth"
 import uploadsRoutes from "./routes/uploads"
+import musicRoutes from "./routes/music"
 
 import Messages from "./models/messages"
 import Scores from "./models/scores"
@@ -68,7 +69,7 @@ const express = require("express")
 const app = express()
 const port = 24555
 
-const wss = new WebSocketServer({ port: port - 1 })
+export const wss = new WebSocketServer({ port: port - 1 })
 
 export const challenges: Challenge[] = []
 const rpName = "ElectricS01"
@@ -178,6 +179,7 @@ app.use("/api", authRoutes)
 app.use(auth)
 
 app.use("/api/uploads", uploadsRoutes)
+app.use("/api", musicRoutes)
 
 app.post("/api/logout", async (req: RequestUser, res: Response) => {
   await req.session.destroy()
@@ -334,6 +336,8 @@ app.get("/api/friends", async (req: RequestUser, res: Response) => {
           "status",
           "statusMessage",
           "gameName",
+          "songTitle",
+          "songPaused",
           "createdAt"
         ],
         model: Users
@@ -2151,6 +2155,8 @@ app.patch("/api/edit-chat/:chat", async (req: RequestUser, res: Response) => {
           "status",
           "statusMessage",
           "gameName",
+          "songTitle",
+          "songPaused",
           "friendRequests"
         ],
         include: [
@@ -2355,9 +2361,15 @@ wss.on("connection", (ws: AuthWebSocket) => {
   ws.on("close", async () => {
     if (ws.user) {
       await ws.user.update({
+        artworkBase64: null,
+        artworkMimeType: null,
         gameName: null,
         gameStatus: null,
         playingSince: null,
+        songAlbum: null,
+        songArtist: null,
+        songPaused: false,
+        songTitle: null,
         status: "offline"
       })
       await broadcastUserEvent(wss, "changeUser", ws.user, {
@@ -2390,9 +2402,15 @@ wss.on("close", () => {
 app.listen(port, async () => {
   await Users.update(
     {
+      artworkBase64: null,
+      artworkMimeType: null,
       gameName: null,
       gameStatus: null,
       playingSince: null,
+      songAlbum: null,
+      songArtist: null,
+      songPaused: false,
+      songTitle: null,
       status: "offline"
     },
     { where: {} }

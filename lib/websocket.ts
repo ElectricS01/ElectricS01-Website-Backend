@@ -101,6 +101,8 @@ export const broadcastUserEvent = async function (
       wsClient.send(
         JSON.stringify({
           [eventName]: {
+            artworkBase64: user.artworkBase64,
+            artworkMimeType: user.artworkMimeType,
             avatar: user.avatar,
             chatId: options?.chatId,
             encryption: user.encryption,
@@ -111,6 +113,10 @@ export const broadcastUserEvent = async function (
             id: user.id,
             playingSince: user.playingSince,
             publicKey: user.publicKey,
+            songAlbum: user.songAlbum,
+            songArtist: user.songArtist,
+            songPaused: user.songPaused,
+            songTitle: user.songTitle,
             status: user.status,
             statusMessage: user.statusMessage,
             username: user.username

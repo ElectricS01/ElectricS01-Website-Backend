@@ -83,6 +83,27 @@ export default class Users extends Model {
   @Column
   declare gameStatus: string
 
+  @Column(DataType.STRING)
+  declare songTitle: string
+
+  @Column(DataType.STRING)
+  declare songArtist: string
+
+  @Column(DataType.STRING)
+  declare songAlbum: string
+
+  @Column({
+    allowNull: false,
+    defaultValue: false
+  })
+  declare songPaused: boolean
+
+  @Column(DataType.TEXT)
+  declare artworkBase64: string
+
+  @Column(DataType.STRING)
+  declare artworkMimeType: string
+
   @Column(DataType.DATE)
   declare playingSince: string
 

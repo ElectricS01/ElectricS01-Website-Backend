@@ -120,6 +120,7 @@ export const getChat = async function (chatId: number, userId: number) {
           "status",
           "statusMessage",
           "gameName",
+          "songTitle",
           "friendRequests",
           "encryption",
           "publicKey"
