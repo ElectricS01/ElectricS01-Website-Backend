@@ -10,11 +10,11 @@ const router = Router()
 export default router
 
 router.post("/scrobble", async (req: Request, res: Response) => {
-  if (!validateStringLength(req, res, "album", "Album", 50)) return
-  if (!validateStringLength(req, res, "track", "Track", 50)) return
-  if (!validateStringLength(req, res, "artist", "Artist", 50)) return
-  if (!validateStringLength(req, res, "artwork_mime_type", "Track", 50)) return
-  if (!validateStringLength(req, res, "artwork_base64", "Artist", 20000)) return
+  if (!validateStringLength(req, res, "album", "Album", 70)) return
+  if (!validateStringLength(req, res, "track", "Track", 60)) return
+  if (!validateStringLength(req, res, "artist", "Artist", 60)) return
+  if (!validateStringLength(req, res, "artwork_mime_type", "Artwork MIME Type", 50)) return
+  if (!validateStringLength(req, res, "artwork_base64", "Artwork Base64", 20000)) return
   if (!validateString(req, res, "event", "Event")) return
   const { event } = req.body
   if (
