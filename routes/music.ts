@@ -1,6 +1,6 @@
 import { Request, Response, Router } from "express"
 import { RequestUser } from "../types/express"
-import { validateString, validateStringLength } from "../lib/validator"
+import { validateNumber, validateString, validateStringLength } from "../lib/validator"
 import Listens from "../models/listens"
 import { broadcastUserEvent } from "../lib/websocket"
 import { wss } from ".."
@@ -9,22 +9,49 @@ const router = Router()
 
 export default router
 
+router.get("/listens", async (req: Request, res: Response) => {
+  const listens = await Listens.findAll({
+    order: [["id", "DESC"]],
+    where: {
+      userId: (req as RequestUser).user.id
+    }
+  })
+  res.json(listens)
+})
+
 router.post("/scrobble", async (req: Request, res: Response) => {
-  if (!validateStringLength(req, res, "album", "Album", 70)) return
-  if (!validateStringLength(req, res, "track", "Track", 60)) return
-  if (!validateStringLength(req, res, "artist", "Artist", 60)) return
-  if (!validateStringLength(req, res, "artwork_mime_type", "Artwork MIME Type", 50)) return
-  if (!validateStringLength(req, res, "artwork_base64", "Artwork Base64", 20000)) return
   if (!validateString(req, res, "event", "Event")) return
   const { event } = req.body
   if (
     event !== "scrobble" &&
     event !== "now_playing" &&
     event !== "paused" &&
+    event !== "progress" &&
     event !== "stopped"
   ) {
     res.status(400).json({
       message: "Event unsupported"
+    })
+    return
+  }
+
+  if (!validateStringLength(req, res, "album", "Album", 90)) return
+  if (!validateStringLength(req, res, "track", "Track", 80)) return
+  if (!validateStringLength(req, res, "artist", "Artist", 70)) return
+
+  if (req.body.artwork_mime_type || req.body.artwork_base64) {
+    if (!validateStringLength(req, res, "artwork_mime_type", "Artwork MIME Type", 50)) return
+    if (!validateStringLength(req, res, "artwork_base64", "Artwork Base64", 20000)) return
+  }
+
+  if (event !== "stopped") {
+    if (!validateNumber(req, res, "duration_seconds", "Duration Seconds")) return
+    if (!validateNumber(req, res, "position_seconds", "Position Seconds")) return
+  }
+
+  if (req.body.position_seconds > req.body.duration_seconds) {
+    res.status(400).json({
+      message: "Invalid playback duration or position"
     })
     return
   }
@@ -37,16 +64,25 @@ router.post("/scrobble", async (req: Request, res: Response) => {
       playingSince: null,
       songAlbum: null,
       songArtist: null,
+      songDurationSeconds: null,
       songPaused: false,
+      songPositionSeconds: null,
+      songPositionUpdatedAt: null,
       songTitle: null
     })
   } else {
+    const isProgress = event === "progress"
     await user.update({
-      artworkBase64: req.body.artwork_base64,
-      artworkMimeType: req.body.artwork_mime_type,
+      artworkBase64: isProgress ? user.artworkBase64 : (req.body.artwork_base64 ?? null),
+      artworkMimeType: isProgress ? user.artworkMimeType : (req.body.artwork_mime_type ?? null),
       songAlbum: req.body.album,
       songArtist: req.body.artist,
+      songDurationSeconds:
+        req.body.duration_seconds ?? (isProgress ? user.songDurationSeconds : null),
       songPaused: event === "paused",
+      songPositionSeconds:
+        req.body.position_seconds ?? (isProgress ? user.songPositionSeconds : null),
+      songPositionUpdatedAt: new Date(),
       songTitle: req.body.track
     })
   }

@@ -98,6 +98,15 @@ export default class Users extends Model {
   })
   declare songPaused: boolean
 
+  @Column(DataType.INTEGER)
+  declare songDurationSeconds: number
+
+  @Column(DataType.INTEGER)
+  declare songPositionSeconds: number
+
+  @Column(DataType.DATE)
+  declare songPositionUpdatedAt: string
+
   @Column(DataType.TEXT)
   declare artworkBase64: string
 

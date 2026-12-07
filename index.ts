@@ -80,7 +80,7 @@ export const origin = process.env.TS_NODE_DEV
 
 const postLimiter = rateLimit({
   legacyHeaders: false,
-  limit: 5,
+  limit: 10,
   message: {
     message: "Too many requests, Slow Down!"
   },
@@ -2368,7 +2368,10 @@ wss.on("connection", (ws: AuthWebSocket) => {
         playingSince: null,
         songAlbum: null,
         songArtist: null,
+        songDurationSeconds: null,
         songPaused: false,
+        songPositionSeconds: null,
+        songPositionUpdatedAt: null,
         songTitle: null,
         status: "offline"
       })
@@ -2409,7 +2412,10 @@ app.listen(port, async () => {
       playingSince: null,
       songAlbum: null,
       songArtist: null,
+      songDurationSeconds: null,
       songPaused: false,
+      songPositionSeconds: null,
+      songPositionUpdatedAt: null,
       songTitle: null,
       status: "offline"
     },

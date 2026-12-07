@@ -53,6 +53,8 @@ module.exports = {
     "sort-keys-fix/sort-keys-fix": "error",
     "space-before-function-paren": "off",
     "no-shadow": "off",
-    "@typescript-eslint/no-shadow": "error"
+    "@typescript-eslint/no-shadow": "error",
+    "@typescript-eslint/no-unused-expressions": "off",
+    "@typescript-eslint/no-require-imports": "off"
   }
 }

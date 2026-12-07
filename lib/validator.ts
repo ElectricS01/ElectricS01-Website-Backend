@@ -7,6 +7,43 @@ import Chats from "../models/chats"
 import ChatAssociations from "../models/chatAssociations"
 import Users from "../models/users"
 
+export const validateNumber = function (
+  req: Request,
+  res: Response,
+  field: string,
+  display: string
+): boolean {
+  if (req.body[field] === undefined || req.body[field] === null) {
+    res.status(400).json({
+      message: `${display} is required`
+    })
+    return false
+  }
+
+  if (!Number.isInteger(req.body[field])) {
+    res.status(400).json({
+      message: `${display} must be a number`
+    })
+    return false
+  }
+
+  if (req.body[field] < 0) {
+    res.status(400).json({
+      message: `${display} must be a positive number`
+    })
+    return false
+  }
+
+  if (req.body[field] > 20_000) {
+    res.status(400).json({
+      message: `${display} must be less than 20,000`
+    })
+    return false
+  }
+
+  return true
+}
+
 export const validateString = function (
   req: Request,
   res: Response,
@@ -92,10 +129,7 @@ export const validateExactLength = function (
   return true
 }
 
-export const validateUsername = function (
-  req: Request,
-  res: Response
-): boolean {
+export const validateUsername = function (req: Request, res: Response): boolean {
   return validateStringLength(req, res, "username", "Username", 50)
 }
 
@@ -121,17 +155,11 @@ export const validateEmail = function (req: Request, res: Response): boolean {
   return true
 }
 
-export const validatePassword = function (
-  req: Request,
-  res: Response
-): boolean {
+export const validatePassword = function (req: Request, res: Response): boolean {
   return validateStringLength(req, res, "password", "Password", 255, 4)
 }
 
-export const validatePublicKey = function (
-  req: Request,
-  res: Response
-): boolean {
+export const validatePublicKey = function (req: Request, res: Response): boolean {
   if (!validateString(req, res, "publicKey", "Public Key")) return false
 
   req.body.publicKey = req.body.publicKey.trim()
@@ -146,19 +174,12 @@ export const validatePublicKey = function (
   return true
 }
 
-export const validatePrivateKey = function (
-  req: Request,
-  res: Response
-): boolean {
+export const validatePrivateKey = function (req: Request, res: Response): boolean {
   return validateStringLength(req, res, "privateKey", "Private Key", 1024, 32)
 }
 
-export const validateEncryptedMessage = function (
-  req: RequestUser,
-  res: Response
-): boolean {
-  if (!validateStringLength(req, res, "ciphertext", "Ciphertext", 10000))
-    return false
+export const validateEncryptedMessage = function (req: RequestUser, res: Response): boolean {
+  if (!validateStringLength(req, res, "ciphertext", "Ciphertext", 10000)) return false
   if (!validateExactLength(req, res, "nonce", "Nonce", 32)) return false
 
   if (
@@ -268,18 +289,11 @@ export const verifyUserPassword = async function (
   return true
 }
 
-export const verifyPassword = async function (
-  req: RequestUser,
-  res: Response
-): Promise<boolean> {
+export const verifyPassword = async function (req: RequestUser, res: Response): Promise<boolean> {
   return await verifyUserPassword(req, res, req.user)
 }
 
-export const verifyUserOtp = function (
-  req: Request,
-  res: Response,
-  user: Users
-): boolean {
+export const verifyUserOtp = function (req: Request, res: Response, user: Users): boolean {
   if (!user.otpVerified) return true
   if (!validateExactLength(req, res, "token", "2FA code", 6)) return false
 

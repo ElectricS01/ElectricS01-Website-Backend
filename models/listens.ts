@@ -1,14 +1,7 @@
-import {
-  BelongsTo,
-  Column,
-  DataType,
-  ForeignKey,
-  Model,
-  Table
-} from "sequelize-typescript"
+import { BelongsTo, Column, DataType, ForeignKey, Model, Table } from "sequelize-typescript"
 import Users from "./users"
 
-@Table({ timestamps: false })
+@Table({ updatedAt: false })
 export default class Listens extends Model {
   @ForeignKey(() => Users)
   @Column({
