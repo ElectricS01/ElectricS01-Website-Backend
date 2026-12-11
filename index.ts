@@ -781,34 +781,31 @@ app.post("/api/create-chat", async (req: RequestUser, res: Response) => {
   })
 })
 
-app.post(
-  "/api/resend-verification",
-  async (req: RequestUser, res: Response) => {
-    const user = await Users.findOne({
-      where: {
-        id: req.user.id
-      }
-    })
-    if (!user) {
-      return res.status(400).json({
-        message: "This user does not exist"
-      })
+app.post("/api/resend-verification", async (req: RequestUser, res: Response) => {
+  const user = await Users.findOne({
+    where: {
+      id: req.user.id
     }
-    if (!user.emailToken || user.emailVerified) {
-      return res.status(400).json({
-        message: "Account is already verified"
-      })
-    }
-    await user.update({
-      emailToken: cryptoRandomString({
-        length: 128
-      })
+  })
+  if (!user) {
+    return res.status(400).json({
+      message: "This user does not exist"
     })
-    await sendVerificationEmail(user.email, user.username, user.emailToken)
-
-    return res.sendStatus(204)
   }
-)
+  if (!user.emailToken || user.emailVerified) {
+    return res.status(400).json({
+      message: "Account is already verified"
+    })
+  }
+  await user.update({
+    emailToken: cryptoRandomString({
+      length: 128
+    })
+  })
+  await sendVerificationEmail(user.email, user.username, user.emailToken)
+
+  return res.sendStatus(204)
+})
 
 app.post("/api/verify", async (req: RequestUser, res: Response) => {
   if (!req.user.emailToken || req.user.emailVerified) {
@@ -910,9 +907,7 @@ app.post("/api/add-passkey", async (req: RequestUser, res: Response) => {
     },
     excludeCredentials: userPasskeys.map((passkey) => ({
       id: passkey.credentialID,
-      transports: passkey.transports
-        ? JSON.parse(passkey.transports)
-        : undefined,
+      transports: passkey.transports ? JSON.parse(passkey.transports) : undefined,
       type: "public-key"
     })),
     rpID,
@@ -989,13 +984,11 @@ app.post("/api/confirm-passkey", async (req: RequestUser, res: Response) => {
     credentialBackedUp: verification.registrationInfo.credentialBackedUp,
     credentialDeviceType: verification.registrationInfo.credentialDeviceType,
     credentialID: verification.registrationInfo.credential.id,
-    credentialPublicKey: Buffer.from(
-      verification.registrationInfo.credential.publicKey
-    ).toString("base64url"),
+    credentialPublicKey: Buffer.from(verification.registrationInfo.credential.publicKey).toString(
+      "base64url"
+    ),
     name: req.body.passkeyName,
-    transports: req.body.response.transports
-      ? JSON.stringify(req.body.response.transports)
-      : null,
+    transports: req.body.response.transports ? JSON.stringify(req.body.response.transports) : null,
     userId: req.user.id
   })
 
@@ -1166,74 +1159,71 @@ app.post("/api/friend/:userId", async (req: RequestUser, res: Response) => {
   })
 })
 
-app.post(
-  "/api/remove/:chatId/:userId",
-  async (req: RequestUser, res: Response) => {
-    if (!req.params.userId) {
-      res.status(400).json({
-        message: "User id is required"
-      })
-      return
-    }
-    const user = await Users.findOne({
-      where: {
-        id: req.params.userId
-      }
+app.post("/api/remove/:chatId/:userId", async (req: RequestUser, res: Response) => {
+  if (!req.params.userId) {
+    res.status(400).json({
+      message: "User id is required"
     })
-    const currentChat = await Chats.findOne({
-      where: {
-        id: req.params.chatId
-      }
-    })
-    if (!user || !currentChat) {
-      res.status(400).json({
-        message: "This user or chat does not exist"
-      })
-      return
-    }
-    if (currentChat.type !== ChatType.Group) {
-      res.status(400).json({
-        message: "You cannot remove a user from this type of chat"
-      })
-      return
-    }
-    if (currentChat.owner === req.user.id && req.user.id === user.id) {
-      res.status(400).json({
-        message: "You cannot leave your own chat"
-      })
-      return
-    }
-    if (currentChat.owner !== req.user.id && req.user.id !== user.id) {
-      res.status(400).json({
-        message: "You are not allowed to remove this user"
-      })
-      return
-    }
-    const association = await ChatAssociations.findOne({
-      where: {
-        chatId: currentChat.id,
-        userId: user.id
-      }
-    })
-    if (!association) {
-      res.status(400).json({
-        message: "This user is not in this chat"
-      })
-      return
-    }
-    await ChatAssociations.destroy({
-      where: {
-        id: association.id
-      }
-    })
-    const nextChat = req.user.id === user.id ? 1 : currentChat.id
-    getChat(nextChat, req.user.id).then((chat) => {
-      getChats(req.user.id).then((chats) => {
-        res.json({ chat, chats })
-      })
-    })
+    return
   }
-)
+  const user = await Users.findOne({
+    where: {
+      id: req.params.userId
+    }
+  })
+  const currentChat = await Chats.findOne({
+    where: {
+      id: req.params.chatId
+    }
+  })
+  if (!user || !currentChat) {
+    res.status(400).json({
+      message: "This user or chat does not exist"
+    })
+    return
+  }
+  if (currentChat.type !== ChatType.Group) {
+    res.status(400).json({
+      message: "You cannot remove a user from this type of chat"
+    })
+    return
+  }
+  if (currentChat.owner === req.user.id && req.user.id === user.id) {
+    res.status(400).json({
+      message: "You cannot leave your own chat"
+    })
+    return
+  }
+  if (currentChat.owner !== req.user.id && req.user.id !== user.id) {
+    res.status(400).json({
+      message: "You are not allowed to remove this user"
+    })
+    return
+  }
+  const association = await ChatAssociations.findOne({
+    where: {
+      chatId: currentChat.id,
+      userId: user.id
+    }
+  })
+  if (!association) {
+    res.status(400).json({
+      message: "This user is not in this chat"
+    })
+    return
+  }
+  await ChatAssociations.destroy({
+    where: {
+      id: association.id
+    }
+  })
+  const nextChat = req.user.id === user.id ? 1 : currentChat.id
+  getChat(nextChat, req.user.id).then((chat) => {
+    getChats(req.user.id).then((chats) => {
+      res.json({ chat, chats })
+    })
+  })
+})
 
 app.post("/api/feedback", async (req: RequestUser, res: Response) => {
   if (!validateStringLength(req, res, "feedback", "Feedback", 500)) return
@@ -1264,101 +1254,97 @@ app.post("/api/history", async (req: RequestUser, res: Response) => {
   res.sendStatus(204)
 })
 
-app.post(
-  "/api/direct-message/:userId",
-  async (req: RequestUser, res: Response) => {
-    if (!req.params.userId) {
-      res.status(400).json({
-        message: "User id is required"
-      })
-      return
-    }
-    if (req.params.userId === req.user.id.toString()) {
-      res.status(400).json({
-        message: "Cannot send direct message to yourself"
-      })
-      return
-    }
-    const otherUser = await Users.findOne({
-      include: [
-        {
-          attributes: ["status"],
-          model: Friends,
-          required: false,
-          where: {
-            userId: req.user.id
-          }
-        }
-      ],
-      where: {
-        id: req.params.userId
-      }
+app.post("/api/direct-message/:userId", async (req: RequestUser, res: Response) => {
+  if (!req.params.userId) {
+    res.status(400).json({
+      message: "User id is required"
     })
-    if (!otherUser) {
-      res.status(400).json({
-        message: "User does not exist"
-      })
-      return
-    }
-
-    const currentChat = await Chats.findOne({
-      where: {
-        [Op.or]: [
-          {
-            name: otherUser.username,
-            owner: req.user.id
-          },
-          {
-            name: req.user.username,
-            owner: otherUser.id
-          }
-        ]
-      }
-    })
-
-    if (
-      !currentChat &&
-      (otherUser.directMessages === "no one" ||
-        (otherUser.directMessages === "friends" &&
-          otherUser.friend?.status !== "accepted"))
-    ) {
-      res.status(400).json({
-        message: "Cannot send direct message to this user"
-      })
-      return
-    }
-
-    if (currentChat) {
-      getChat(currentChat.id, req.user.id).then((chat) => {
-        getChats(req.user.id).then((chats) => {
-          res.json({ chat, chats })
-        })
-      })
-    } else {
-      const createChat = await Chats.create({
-        icon: otherUser.avatar,
-        latest: Date.now(),
-        name: otherUser.username,
-        owner: req.user.id,
-        requireVerification: false,
-        type: 1
-      })
-      await ChatAssociations.create({
-        chatId: createChat.id,
-        userId: req.user.id
-      })
-      await ChatAssociations.create({
-        chatId: createChat.id,
-        userId: req.params.userId
-      })
-      getChat(createChat.id, req.user.id).then((chat) => {
-        getChats(req.user.id).then((chats) => {
-          res.json({ chat, chats })
-        })
-      })
-    }
+    return
   }
-)
+  if (req.params.userId === req.user.id.toString()) {
+    res.status(400).json({
+      message: "Cannot send direct message to yourself"
+    })
+    return
+  }
+  const otherUser = await Users.findOne({
+    include: [
+      {
+        attributes: ["status"],
+        model: Friends,
+        required: false,
+        where: {
+          userId: req.user.id
+        }
+      }
+    ],
+    where: {
+      id: req.params.userId
+    }
+  })
+  if (!otherUser) {
+    res.status(400).json({
+      message: "User does not exist"
+    })
+    return
+  }
+
+  const currentChat = await Chats.findOne({
+    where: {
+      [Op.or]: [
+        {
+          name: otherUser.username,
+          owner: req.user.id
+        },
+        {
+          name: req.user.username,
+          owner: otherUser.id
+        }
+      ]
+    }
+  })
+
+  if (
+    !currentChat &&
+    (otherUser.directMessages === "no one" ||
+      (otherUser.directMessages === "friends" && otherUser.friend?.status !== "accepted"))
+  ) {
+    res.status(400).json({
+      message: "Cannot send direct message to this user"
+    })
+    return
+  }
+
+  if (currentChat) {
+    getChat(currentChat.id, req.user.id).then((chat) => {
+      getChats(req.user.id).then((chats) => {
+        res.json({ chat, chats })
+      })
+    })
+  } else {
+    const createChat = await Chats.create({
+      icon: otherUser.avatar,
+      latest: Date.now(),
+      name: otherUser.username,
+      owner: req.user.id,
+      requireVerification: false,
+      type: 1
+    })
+    await ChatAssociations.create({
+      chatId: createChat.id,
+      userId: req.user.id
+    })
+    await ChatAssociations.create({
+      chatId: createChat.id,
+      userId: req.params.userId
+    })
+    getChat(createChat.id, req.user.id).then((chat) => {
+      getChats(req.user.id).then((chats) => {
+        res.json({ chat, chats })
+      })
+    })
+  }
+})
 
 app.post("/api/read-new/:id", async (req: RequestUser, res: Response) => {
   if (!req.params.id) {
@@ -1428,125 +1414,116 @@ app.post("/api/delete-passkey/:id", async (req: RequestUser, res: Response) => {
   res.sendStatus(204)
 })
 
-app.delete(
-  "/api/delete/:messageId",
-  async (req: RequestUser, res: Response) => {
-    const message = await Messages.findOne({
-      where: {
-        id: req.params.messageId
-      }
+app.delete("/api/delete/:messageId", async (req: RequestUser, res: Response) => {
+  const message = await Messages.findOne({
+    where: {
+      id: req.params.messageId
+    }
+  })
+
+  if (!message) {
+    res.status(400).json({
+      message: "Message does not exist"
     })
-
-    if (!message) {
-      res.status(400).json({
-        message: "Message does not exist"
-      })
-      return
-    }
-
-    if (message.userId !== req.user.id && !req.user.admin) {
-      res.status(403).json({
-        message: "Forbidden"
-      })
-      return
-    }
-
-    await message.destroy()
-
-    await broadcastChatEvent(
-      wss,
-      message.chatId,
-      {
-        deleteMessage: {
-          id: message.id
-        }
-      },
-      req.user.id
-    )
-
-    res.sendStatus(204)
+    return
   }
-)
 
-app.delete(
-  "/api/delete-chat/:chatId",
-  async (req: RequestUser, res: Response) => {
-    const currentChat = await Chats.findOne({
-      where: {
-        id: req.params.chatId
-      }
+  if (message.userId !== req.user.id && !req.user.admin) {
+    res.status(403).json({
+      message: "Forbidden"
     })
-    if (!currentChat) {
-      res.status(400).json({
-        message: "Chat does not exist"
-      })
-      return
-    }
-    if (currentChat.type === 2) {
-      res.status(400).json({
-        message: "Cannot delete this chat"
-      })
-      return
-    }
-    if (currentChat.owner !== req.user.id) {
-      res.status(403).json({
-        message: "Forbidden"
-      })
-      return
-    }
-    await Chats.destroy({
-      where: {
-        id: req.params.chatId
-      }
-    })
-    await ChatAssociations.destroy({
-      where: {
-        chatId: req.params.chatId
-      }
-    })
-    await Messages.destroy({
-      where: {
-        chatId: req.params.chatId
-      }
-    })
-    getChat(1, req.user.id).then((chat) => {
-      getChats(req.user.id).then((chats) => {
-        res.json({ chat, chats })
-      })
-    })
+    return
   }
-)
 
-app.delete(
-  "/api/delete-feedback/:feedbackId",
-  async (req: RequestUser, res: Response) => {
-    if (!req.user.admin) {
-      res.status(403).json({
-        message: "Forbidden"
-      })
-      return
-    }
-    if (!req.params.feedbackId) {
-      res.status(400).json({
-        message: "Feedback does not exist"
-      })
-      return
-    }
-    const feedback = await Feedback.findOne({
-      where: {
-        id: req.params.feedbackId
+  await message.destroy()
+
+  await broadcastChatEvent(
+    wss,
+    message.chatId,
+    {
+      deleteMessage: {
+        id: message.id
       }
-    })
-    if (!feedback) {
-      res.status(400).json({
-        message: "Feedback does not exist"
-      })
-      return
+    },
+    req.user.id
+  )
+
+  res.sendStatus(204)
+})
+
+app.delete("/api/delete-chat/:chatId", async (req: RequestUser, res: Response) => {
+  const currentChat = await Chats.findOne({
+    where: {
+      id: req.params.chatId
     }
-    await feedback.destroy()
-    res.json({ message: "Feedback has been deleted" })
+  })
+  if (!currentChat) {
+    res.status(400).json({
+      message: "Chat does not exist"
+    })
+    return
   }
-)
+  if (currentChat.type === 2) {
+    res.status(400).json({
+      message: "Cannot delete this chat"
+    })
+    return
+  }
+  if (currentChat.owner !== req.user.id) {
+    res.status(403).json({
+      message: "Forbidden"
+    })
+    return
+  }
+  await Chats.destroy({
+    where: {
+      id: req.params.chatId
+    }
+  })
+  await ChatAssociations.destroy({
+    where: {
+      chatId: req.params.chatId
+    }
+  })
+  await Messages.destroy({
+    where: {
+      chatId: req.params.chatId
+    }
+  })
+  getChat(1, req.user.id).then((chat) => {
+    getChats(req.user.id).then((chats) => {
+      res.json({ chat, chats })
+    })
+  })
+})
+
+app.delete("/api/delete-feedback/:feedbackId", async (req: RequestUser, res: Response) => {
+  if (!req.user.admin) {
+    res.status(403).json({
+      message: "Forbidden"
+    })
+    return
+  }
+  if (!req.params.feedbackId) {
+    res.status(400).json({
+      message: "Feedback does not exist"
+    })
+    return
+  }
+  const feedback = await Feedback.findOne({
+    where: {
+      id: req.params.feedbackId
+    }
+  })
+  if (!feedback) {
+    res.status(400).json({
+      message: "Feedback does not exist"
+    })
+    return
+  }
+  await feedback.destroy()
+  res.json({ message: "Feedback has been deleted" })
+})
 
 app.delete("/api/clear-history", async (req: RequestUser, res: Response) => {
   const user = await Users.findOne({
@@ -1650,136 +1627,112 @@ app.patch("/api/edit/:messageId", async (req: RequestUser, res: Response) => {
     username: req.user.username
   }
 
-  await broadcastChatEvent(
-    wss,
-    message.chatId,
-    { editMessage: message },
-    req.user.id
-  )
+  await broadcastChatEvent(wss, message.chatId, { editMessage: message }, req.user.id)
 
   res.json({ editedMessage: message })
 })
 
-app.patch(
-  "/api/edit-encrypted/:messageId",
-  async (req: RequestUser, res: Response) => {
-    if (!validateEncryptedMessage(req, res)) return
+app.patch("/api/edit-encrypted/:messageId", async (req: RequestUser, res: Response) => {
+  if (!validateEncryptedMessage(req, res)) return
 
-    const ciphertext = Buffer.from(req.body.ciphertext, "base64")
-    const nonce = Buffer.from(req.body.nonce, "base64")
+  const ciphertext = Buffer.from(req.body.ciphertext, "base64")
+  const nonce = Buffer.from(req.body.nonce, "base64")
 
-    const message = await Messages.findOne({
+  const message = await Messages.findOne({
+    where: {
+      id: req.params.messageId,
+      userId: req.user.id
+    }
+  })
+
+  if (!message || !message.ciphertext || !message.nonce) {
+    res.status(400).json({
+      message: "Message has no content"
+    })
+    return
+  }
+
+  if (ciphertext.equals(message.ciphertext) || nonce.equals(message.nonce)) {
+    res.status(304).json({ message: "No changes made" })
+    return
+  }
+
+  const editedMessage = await sequelize.transaction(async (transaction) => {
+    await message.update(
+      {
+        ciphertext,
+        edited: true,
+        nonce
+      },
+      { transaction }
+    )
+
+    await EncryptedMessageKeys.destroy({
+      transaction,
       where: {
-        id: req.params.messageId,
-        userId: req.user.id
+        messageId: message.id
       }
     })
 
-    if (!message || !message.ciphertext || !message.nonce) {
-      res.status(400).json({
-        message: "Message has no content"
-      })
-      return
-    }
-
-    if (ciphertext.equals(message.ciphertext) || nonce.equals(message.nonce)) {
-      res.status(304).json({ message: "No changes made" })
-      return
-    }
-
-    const editedMessage = await sequelize.transaction(async (transaction) => {
-      await message.update(
-        {
-          ciphertext,
-          edited: true,
-          nonce
-        },
-        { transaction }
-      )
-
-      await EncryptedMessageKeys.destroy({
-        transaction,
-        where: {
-          messageId: message.id
-        }
-      })
-
-      await EncryptedMessageKeys.create(
-        {
-          encryptedMessageKey: Buffer.from(
-            req.body.keys[0].encryptedMessageKey,
-            "base64"
-          ),
-          messageId: message.id,
-          nonce: Buffer.from(req.body.keys[0].nonce, "base64"),
-          userId: req.body.keys[0].userId
-        },
-        { transaction }
-      )
-      await EncryptedMessageKeys.create(
-        {
-          encryptedMessageKey: Buffer.from(
-            req.body.keys[1].encryptedMessageKey,
-            "base64"
-          ),
-          messageId: message.id,
-          nonce: Buffer.from(req.body.keys[1].nonce, "base64"),
-          userId: req.body.keys[1].userId
-        },
-        { transaction }
-      )
-
-      return message
-    })
-
-    editedMessage.dataValues.ciphertext =
-      editedMessage.ciphertext?.toString("base64") ?? undefined
-    editedMessage.dataValues.nonce =
-      editedMessage.nonce?.toString("base64") ?? undefined
-
-    editedMessage.dataValues.user = {
-      avatar: req.user.avatar,
-      id: req.user.id,
-      username: req.user.username
-    }
-
-    editedMessage.dataValues.messageKey = {
-      encryptedMessageKey: req.body.keys[0].encryptedMessageKey,
-      nonce: req.body.keys[0].nonce
-    }
-
-    await broadcastChatEvent(
-      wss,
-      message.chatId,
-      { editMessage: editedMessage },
-      req.user.id
+    await EncryptedMessageKeys.create(
+      {
+        encryptedMessageKey: Buffer.from(req.body.keys[0].encryptedMessageKey, "base64"),
+        messageId: message.id,
+        nonce: Buffer.from(req.body.keys[0].nonce, "base64"),
+        userId: req.body.keys[0].userId
+      },
+      { transaction }
+    )
+    await EncryptedMessageKeys.create(
+      {
+        encryptedMessageKey: Buffer.from(req.body.keys[1].encryptedMessageKey, "base64"),
+        messageId: message.id,
+        nonce: Buffer.from(req.body.keys[1].nonce, "base64"),
+        userId: req.body.keys[1].userId
+      },
+      { transaction }
     )
 
-    editedMessage.dataValues.messageKey = {
-      encryptedMessageKey: req.body.keys[1].encryptedMessageKey,
-      nonce: req.body.keys[1].nonce
-    }
+    return message
+  })
 
-    res.json({ editedMessage })
+  editedMessage.dataValues.ciphertext = editedMessage.ciphertext?.toString("base64") ?? undefined
+  editedMessage.dataValues.nonce = editedMessage.nonce?.toString("base64") ?? undefined
+
+  editedMessage.dataValues.user = {
+    avatar: req.user.avatar,
+    id: req.user.id,
+    username: req.user.username
   }
-)
 
-app.patch(
-  "/api/edit-status-message",
-  async (req: RequestUser, res: Response) => {
-    if (!validateMaxLength(req, res, "statusMessage", "Status", 50)) return
+  editedMessage.dataValues.messageKey = {
+    encryptedMessageKey: req.body.keys[0].encryptedMessageKey,
+    nonce: req.body.keys[0].nonce
+  }
 
-    if (req.body.statusMessage !== req.user.statusMessage) {
-      await req.user.update({
-        statusMessage: req.body.statusMessage
-      })
-    }
-    await broadcastUserEvent(wss, "changeUser", req.user, {
-      excludeUserId: req.user.id
+  await broadcastChatEvent(wss, message.chatId, { editMessage: editedMessage }, req.user.id)
+
+  editedMessage.dataValues.messageKey = {
+    encryptedMessageKey: req.body.keys[1].encryptedMessageKey,
+    nonce: req.body.keys[1].nonce
+  }
+
+  res.json({ editedMessage })
+})
+
+app.patch("/api/edit-status-message", async (req: RequestUser, res: Response) => {
+  if (!validateMaxLength(req, res, "statusMessage", "Status", 50)) return
+
+  if (req.body.statusMessage !== req.user.statusMessage) {
+    await req.user.update({
+      statusMessage: req.body.statusMessage
     })
-    res.json({ statusMessage: req.user.statusMessage })
   }
-)
+  await broadcastUserEvent(wss, "changeUser", req.user, {
+    excludeUserId: req.user.id
+  })
+  res.json({ statusMessage: req.user.statusMessage })
+})
 
 app.patch("/api/score", (req: RequestUser, res: Response) => {
   if (!req.body.gameId) {
