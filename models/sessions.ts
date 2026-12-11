@@ -9,17 +9,17 @@ import Users from "../models/users"
 
 @Table
 export default class Sessions extends Model {
-  @Column({ allowNull: false })
+  @Column({ allowNull: false, type: DataType.STRING })
   declare token: string
 
   @ForeignKey(() => Users)
-  @Column({ allowNull: false })
+  @Column({ allowNull: false, type: DataType.INTEGER })
   declare userId: number
 
-  @Column
+  @Column(DataType.STRING)
   declare userAgent: string
 
-  @Column({ allowNull: false })
+  @Column({ allowNull: false, type: DataType.DATE })
   declare expiresAt: Date
 
   @BelongsTo(() => Users)

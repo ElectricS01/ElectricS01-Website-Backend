@@ -17,11 +17,7 @@ export const createSession = async (
     userId
   })
 
-export default async function auth(
-  req: RequestUser,
-  res: Response,
-  next: NextFunction
-) {
+export default async function auth(req: RequestUser, res: Response, next: NextFunction) {
   const token = req.header("Authorization")
   if (!token) {
     res.status(401).send("Access denied. No token provided.")

@@ -1,14 +1,11 @@
 import sequelize from "./db"
-import axios, { AxiosError, AxiosResponse } from "axios"
+import axios, { AxiosResponse } from "axios"
 import { rateLimit } from "express-rate-limit"
 import cryptoRandomString from "crypto-random-string"
 import * as OTPAuth from "otpauth"
 import QRCode from "qrcode"
 import { WebSocketServer } from "ws"
-import {
-  generateRegistrationOptions,
-  verifyRegistrationResponse
-} from "@simplewebauthn/server"
+import { generateRegistrationOptions, verifyRegistrationResponse } from "@simplewebauthn/server"
 import { isoUint8Array } from "@simplewebauthn/server/helpers"
 import emojiRegex from "emoji-regex"
 import { Op, UniqueConstraintError } from "sequelize"
@@ -22,7 +19,7 @@ import { Challenge } from "./types/challange"
 import { NextFunction, Request, Response } from "express"
 
 import auth from "./lib/auth"
-import resolveEmbeds, { checkValidImage } from "./lib/resolveEmbeds"
+import resolveEmbeds from "./lib/resolveEmbeds"
 import { getChat, getChatUserIds, getChats } from "./lib/chat"
 import { broadcastChatEvent, broadcastUserEvent } from "./lib/websocket"
 import sendVerificationEmail from "./lib/emails"
@@ -42,6 +39,7 @@ import {
 import authRoutes from "./routes/auth"
 import uploadsRoutes from "./routes/uploads"
 import musicRoutes from "./routes/music"
+import settingsRoutes from "./routes/settings"
 
 import Messages from "./models/messages"
 import Scores from "./models/scores"
@@ -126,8 +124,7 @@ app.get(
         return
       }
       const embed = message.embeds.find(
-        (findEmbed: Embed) =>
-          findEmbed.securityToken === req.params.securityToken
+        (findEmbed: Embed) => findEmbed.securityToken === req.params.securityToken
       )
       if (!embed) {
         res.status(400).json({
@@ -143,10 +140,7 @@ app.get(
           responseType: "arraybuffer"
         })
         .then((response: AxiosResponse) => {
-          res.setHeader(
-            "content-type",
-            String(response.headers["content-type"])
-          )
+          res.setHeader("content-type", String(response.headers["content-type"]))
           res.setHeader("cache-control", "public, max-age=604800")
           res.end(response.data, "binary")
         })
@@ -180,6 +174,7 @@ app.use(auth)
 
 app.use("/api/uploads", uploadsRoutes)
 app.use("/api", musicRoutes)
+app.use("/api", settingsRoutes)
 
 app.post("/api/logout", async (req: RequestUser, res: Response) => {
   await req.session.destroy()
@@ -286,42 +281,10 @@ app.get("/api/admin", async (req: RequestUser, res: Response) => {
   const feedback = await Feedback.findAll()
   const users = await Users.findAll({
     attributes: {
-      exclude: [
-        "emailToken",
-        "otpSecret",
-        "password",
-        "updatedAt",
-        "switcherHistory",
-        "privateKey"
-      ]
+      exclude: ["emailToken", "otpSecret", "password", "updatedAt", "switcherHistory", "privateKey"]
     }
   })
   return res.json({ feedback, users })
-})
-
-app.get("/api/sessions", async (req: RequestUser, res: Response) => {
-  const sessions = await Sessions.findAll({
-    attributes: { exclude: ["token", "userId", "updatedAt"] },
-    where: {
-      userId: req.user.id
-    }
-  })
-  res.json(sessions)
-})
-
-app.get("/api/passkeys", async (req: RequestUser, res: Response) => {
-  const passkeys = await Passkeys.findAll({
-    attributes: [
-      "id",
-      "name",
-      "credentialDeviceType",
-      "credentialBackedUp",
-      "createdAt"
-    ],
-    where: { userId: req.user.id }
-  })
-
-  res.json(passkeys)
 })
 
 app.get("/api/friends", async (req: RequestUser, res: Response) => {
@@ -351,8 +314,7 @@ app.get("/api/friends", async (req: RequestUser, res: Response) => {
 })
 
 app.post("/api/message", async (req: RequestUser, res: Response) => {
-  if (!validateStringLength(req, res, "messageContents", "Message", 10000))
-    return
+  if (!validateStringLength(req, res, "messageContents", "Message", 10000)) return
 
   const chat = await isAllowedToMessage(req, res)
   if (!chat) return
@@ -1114,141 +1076,6 @@ app.post("/api/get-user", async (req: RequestUser, res: Response) => {
   }
   user.dataValues.showCreated = undefined
   res.json(user)
-})
-
-const imageProperties: string[] = ["avatar", "banner"]
-const booleanProperties: string[] = [
-  "friendRequests",
-  "showCreated",
-  "saveSwitcher",
-  "savePrivateKey"
-]
-const dmOptions: string[] = ["no one", "friends", "everyone"]
-const encryptionOptions: string[] = ["never", "off", "on", "always"]
-const properties: string[] = [
-  "avatar",
-  "banner",
-  "friendRequests",
-  "showCreated",
-  "saveSwitcher",
-  "savePrivateKey",
-  "description",
-  "directMessages",
-  "encryption"
-]
-
-app.post("/api/user-prop", async (req: RequestUser, res: Response) => {
-  if (!properties.includes(req.body.property)) {
-    res.status(400).json({
-      message: "No property selected"
-    })
-    return
-  }
-
-  const value =
-    typeof req.body.val === "string" ? req.body.val.trim() : req.body.val
-
-  if (
-    (typeof value === "string" && value.length === 0) ||
-    (typeof value !== "string" && typeof value !== "boolean")
-  ) {
-    res.status(400).json({
-      message: "Value is required"
-    })
-    return
-  }
-
-  if (
-    imageProperties.includes(req.body.property) &&
-    (typeof value !== "string" || !(await checkValidImage(value)))
-  ) {
-    res.status(400).json({
-      message: "Invalid image"
-    })
-    return
-  }
-
-  if (
-    booleanProperties.includes(req.body.property) &&
-    typeof value !== "boolean"
-  ) {
-    res.status(400).json({
-      message: "Invalid option"
-    })
-    return
-  }
-
-  if (
-    req.body.property === "directMessages" &&
-    (typeof value !== "string" || !dmOptions.includes(value))
-  ) {
-    res.status(400).json({
-      message: "Invalid option"
-    })
-    return
-  }
-
-  if (
-    req.body.property === "encryption" &&
-    (typeof value !== "string" || !encryptionOptions.includes(value))
-  ) {
-    res.status(400).json({
-      message: "Invalid option"
-    })
-    return
-  }
-
-  if (
-    req.body.property === "description" &&
-    (typeof value !== "string" || value.length > 1000)
-  ) {
-    res.status(400).json({
-      message: "Invalid description"
-    })
-    return
-  }
-
-  await req.user.update({
-    [req.body.property]: value
-  })
-  if (req.body.property === "saveSwitcher") {
-    await req.user.update({
-      switcherHistory: []
-    })
-  }
-  if (req.body.property === "savePrivateKey") {
-    await req.user.update({
-      privateKey: null
-    })
-  }
-  if (req.body.property === "encryption") {
-    await broadcastUserEvent(wss, "changeUser", req.user, {
-      excludeUserId: req.user.id
-    })
-  }
-  res.json({
-    value
-  })
-})
-
-app.post("/api/avatar", (req: RequestUser, res: Response) => {
-  axios
-    .post(process.env.UPLOAD_LINK || "", req.body, {
-      headers: {
-        Authorization: process.env.UPLOAD_KEY
-      }
-    })
-    .then(async (response: AxiosResponse) => {
-      await Users.update(
-        { avatar: response.data.attachment.attachment },
-        { where: { id: req.user.id } }
-      )
-      res.sendStatus(204)
-    })
-    .catch((e: AxiosError) => {
-      console.log(e)
-      res.status(500).send("Internal server error")
-    })
 })
 
 app.post("/api/friend/:userId", async (req: RequestUser, res: Response) => {
@@ -2030,8 +1857,7 @@ app.patch("/api/score", (req: RequestUser, res: Response) => {
 
 app.patch("/api/edit-chat/:chat", async (req: RequestUser, res: Response) => {
   if (!validateStringLength(req, res, "name", "Chat name", 30)) return
-  if (!validateMaxLength(req, res, "description", "Chat description", 200))
-    return
+  if (!validateMaxLength(req, res, "description", "Chat description", 200)) return
 
   const chat = await Chats.findOne({
     where: {
@@ -2175,9 +2001,7 @@ app.patch("/api/edit-chat/:chat", async (req: RequestUser, res: Response) => {
     ],
     where: { chatId: chat.id }
   })
-  chat.dataValues.users = chatAssociations.map(
-    (association) => association.user
-  )
+  chat.dataValues.users = chatAssociations.map((association) => association.user)
   getChats(req.user.id).then((chats) => {
     res.json({ chat, chats })
   })
