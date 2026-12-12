@@ -61,7 +61,7 @@ const properties: string[] = [
   "globalNotifications"
 ]
 
-router.post("/api/user-prop", async (req: Request, res: Response) => {
+router.post("/user-prop", async (req: Request, res: Response) => {
   if (!properties.includes(req.body.property)) {
     res.status(400).json({
       message: "No property selected"
@@ -148,7 +148,7 @@ router.post("/api/user-prop", async (req: Request, res: Response) => {
   })
 })
 
-router.post("/api/avatar", (req: Request, res: Response) => {
+router.post("/avatar", (req: Request, res: Response) => {
   axios
     .post(process.env.UPLOAD_LINK || "", req.body, {
       headers: {

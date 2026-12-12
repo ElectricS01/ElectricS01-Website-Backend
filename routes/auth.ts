@@ -1,22 +1,11 @@
 import { Request, Response, Router } from "express"
 import argon2 from "argon2"
 import cryptoRandomString from "crypto-random-string"
-import {
-  generateAuthenticationOptions,
-  verifyAuthenticationResponse
-} from "@simplewebauthn/server"
+import { generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server"
 
 import { getChats } from "../lib/chat"
 import sendVerificationEmail from "../lib/emails"
 import { createSession } from "../lib/auth"
-
-import Users from "../models/users"
-import Notifications from "../models/notifications"
-import Scores from "../models/scores"
-import Passkeys from "../models/passkeys"
-import ChatAssociations from "../models/chatAssociations"
-
-import { FIVE_MINUTES, rpID, origin, challenges } from "../index"
 import {
   validateEmail,
   validatePassword,
@@ -26,6 +15,14 @@ import {
   verifyUserOtp,
   verifyUserPassword
 } from "../lib/validator"
+
+import Users from "../models/users"
+import Notifications from "../models/notifications"
+import Scores from "../models/scores"
+import Passkeys from "../models/passkeys"
+import ChatAssociations from "../models/chatAssociations"
+
+import { FIVE_MINUTES, rpID, origin, challenges } from "../index"
 
 const router = Router()
 
@@ -67,7 +64,8 @@ router.post("/login", async (req: Request, res: Response) => {
 
   const session = await createSession(
     user.id,
-    req.body.userAgent || req.headers["user-agent"] || "Unknown"
+    req.body.userAgent || req.headers["user-agent"] || "Unknown",
+    req.ip
   )
 
   const notifications = await Notifications.findAll({
@@ -151,7 +149,8 @@ router.post("/register", async (req: Request, res: Response) => {
 
   const session = await createSession(
     user.id,
-    req.body.userAgent || req.headers["user-agent"] || "Unknown"
+    req.body.userAgent || req.headers["user-agent"] || "Unknown",
+    req.ip
   )
 
   await ChatAssociations.create({
@@ -200,9 +199,7 @@ router.post("/verify-passkey", async (req: Request, res: Response) => {
     return
   }
 
-  const challengeIndex = challenges.findIndex(
-    (c) => c.id === req.body.challengeId
-  )
+  const challengeIndex = challenges.findIndex((c) => c.id === req.body.challengeId)
 
   if (challengeIndex === -1 || !challenges[challengeIndex]) {
     res.status(400).json({
@@ -243,9 +240,7 @@ router.post("/verify-passkey", async (req: Request, res: Response) => {
         counter: Number(passkey.counter),
         id: passkey.credentialID,
         publicKey: Buffer.from(passkey.credentialPublicKey, "base64url"),
-        transports: passkey.transports
-          ? JSON.parse(passkey.transports)
-          : undefined
+        transports: passkey.transports ? JSON.parse(passkey.transports) : undefined
       },
       expectedChallenge: challengeData.challenge,
       expectedOrigin: origin,
@@ -272,7 +267,8 @@ router.post("/verify-passkey", async (req: Request, res: Response) => {
 
   const session = await createSession(
     passkey.user.id,
-    req.body.userAgent || req.headers["user-agent"] || "Unknown"
+    req.body.userAgent || req.headers["user-agent"] || "Unknown",
+    req.ip
   )
 
   const notifications = await Notifications.findAll({

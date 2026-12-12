@@ -8,10 +8,12 @@ const SESSION_LENGTH_MS = 30 * 24 * 60 * 60 * 1000
 
 export const createSession = async (
   userId: number,
-  userAgent: string
+  userAgent: string,
+  ip: string | undefined
 ): Promise<Sessions> =>
   await Sessions.create({
     expiresAt: new Date(Date.now() + SESSION_LENGTH_MS),
+    ip,
     token: cryptoRandomString({ length: 128 }),
     userAgent,
     userId

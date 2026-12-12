@@ -13,6 +13,9 @@ export default class Sessions extends Model {
   @Column(DataType.STRING)
   declare userAgent: string
 
+  @Column(DataType.STRING)
+  declare ip: string
+
   @Column({ allowNull: false, type: DataType.DATE })
   declare expiresAt: Date
 

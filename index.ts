@@ -35,11 +35,13 @@ import {
   verifyPassword,
   validateEncryptedMessage
 } from "./lib/validator"
+import { sendPushNotification } from "./lib/notifications"
 
 import authRoutes from "./routes/auth"
 import uploadsRoutes from "./routes/uploads"
 import musicRoutes from "./routes/music"
 import settingsRoutes from "./routes/settings"
+import notificationsRoutes from "./routes/notifications"
 
 import Messages from "./models/messages"
 import Scores from "./models/scores"
@@ -173,6 +175,7 @@ app.use("/api", authRoutes)
 app.use(auth)
 
 app.use("/api/uploads", uploadsRoutes)
+app.use("/api/notifications", notificationsRoutes)
 app.use("/api", musicRoutes)
 app.use("/api", settingsRoutes)
 
@@ -348,12 +351,20 @@ app.post("/api/message", async (req: RequestUser, res: Response) => {
       }
     }
   )
-  await broadcastChatEvent(
-    wss,
-    chat.id,
-    { newMessage: lastMessage },
-    lastMessage.userId
-  )
+  await broadcastChatEvent(wss, chat.id, { newMessage: lastMessage }, lastMessage.userId)
+
+  const chatAssociations = await ChatAssociations.findAll({
+    include: [Users],
+    where: { chatId: chat.id }
+  })
+  for (const association of chatAssociations) {
+    sendPushNotification(association.user, chat.type, {
+      body: lastMessage.messageContents,
+      title: "New Message",
+      url: `/chat/${chat.id}`
+    })
+  }
+
   lastMessage.dataValues.reactions = []
   getChats(req.user.id).then((chats) => {
     res.json({ chats, lastMessage })
@@ -380,7 +391,7 @@ app.post("/api/message-encrypted", async (req: RequestUser, res: Response) => {
     include: [
       {
         as: "user",
-        attributes: ["id", "encryption"],
+        attributes: ["id", "encryption", "dmNotifications"],
         model: Users
       }
     ],
@@ -420,10 +431,7 @@ app.post("/api/message-encrypted", async (req: RequestUser, res: Response) => {
 
     await EncryptedMessageKeys.create(
       {
-        encryptedMessageKey: Buffer.from(
-          req.body.keys[0].encryptedMessageKey,
-          "base64"
-        ),
+        encryptedMessageKey: Buffer.from(req.body.keys[0].encryptedMessageKey, "base64"),
         messageId: message.id,
         nonce: Buffer.from(req.body.keys[0].nonce, "base64"),
         userId: req.body.keys[0].userId
@@ -432,10 +440,7 @@ app.post("/api/message-encrypted", async (req: RequestUser, res: Response) => {
     )
     await EncryptedMessageKeys.create(
       {
-        encryptedMessageKey: Buffer.from(
-          req.body.keys[1].encryptedMessageKey,
-          "base64"
-        ),
+        encryptedMessageKey: Buffer.from(req.body.keys[1].encryptedMessageKey, "base64"),
         messageId: message.id,
         nonce: Buffer.from(req.body.keys[1].nonce, "base64"),
         userId: req.body.keys[1].userId
@@ -468,10 +473,8 @@ app.post("/api/message-encrypted", async (req: RequestUser, res: Response) => {
     return message
   })
 
-  lastMessage.dataValues.ciphertext =
-    lastMessage.ciphertext?.toString("base64") ?? undefined
-  lastMessage.dataValues.nonce =
-    lastMessage.nonce?.toString("base64") ?? undefined
+  lastMessage.dataValues.ciphertext = lastMessage.ciphertext?.toString("base64") ?? undefined
+  lastMessage.dataValues.nonce = lastMessage.nonce?.toString("base64") ?? undefined
 
   lastMessage.dataValues.user = {
     avatar: req.user.avatar,
@@ -483,12 +486,13 @@ app.post("/api/message-encrypted", async (req: RequestUser, res: Response) => {
     encryptedMessageKey: req.body.keys[0].encryptedMessageKey,
     nonce: req.body.keys[0].nonce
   }
-  await broadcastChatEvent(
-    wss,
-    chat.id,
-    { newMessage: lastMessage },
-    lastMessage.userId
-  )
+  await broadcastChatEvent(wss, chat.id, { newMessage: lastMessage }, lastMessage.userId)
+
+  sendPushNotification(otherUser.user, chat.type, {
+    body: "New Message received",
+    title: "New Message",
+    url: `/chat/${chat.id}`
+  })
 
   lastMessage.dataValues.messageKey = {
     encryptedMessageKey: req.body.keys[1].encryptedMessageKey,
@@ -694,8 +698,7 @@ app.post("/api/unreact", async (req: RequestUser, res: Response) => {
 
 app.post("/api/create-chat", async (req: RequestUser, res: Response) => {
   if (!validateStringLength(req, res, "name", "Chat name", 30)) return
-  if (!validateMaxLength(req, res, "description", "Chat description", 200))
-    return
+  if (!validateMaxLength(req, res, "description", "Chat description", 200)) return
 
   if (typeof req.body.requireVerification !== "boolean") {
     res.status(400).json({
@@ -1032,7 +1035,10 @@ app.post("/api/get-user", async (req: RequestUser, res: Response) => {
         "switcherHistory",
         "privateKey",
         "savePrivateKey",
-        "updatedAt"
+        "updatedAt",
+        "dmNotifications",
+        "groupNotifications",
+        "globalNotifications"
       ]
     },
     include: [
@@ -1551,26 +1557,23 @@ app.delete("/api/clear-history", async (req: RequestUser, res: Response) => {
   })
 })
 
-app.delete(
-  "/api/delete-session/:id",
-  async (req: RequestUser, res: Response) => {
-    if (!(await verifyPassword(req, res))) return
+app.delete("/api/delete-session/:id", async (req: RequestUser, res: Response) => {
+  if (!(await verifyPassword(req, res))) return
 
-    const session = await Sessions.findOne({
-      where: {
-        id: req.params.id,
-        userId: req.user.id
-      }
-    })
-    if (!session) {
-      return res.status(400).json({
-        message: "Session does not exist"
-      })
+  const session = await Sessions.findOne({
+    where: {
+      id: req.params.id,
+      userId: req.user.id
     }
-    await session.destroy()
-    return res.json({ message: "Session has been deleted" })
+  })
+  if (!session) {
+    return res.status(400).json({
+      message: "Session does not exist"
+    })
   }
-)
+  await session.destroy()
+  return res.json({ message: "Session has been deleted" })
+})
 
 app.patch("/api/edit-passkey/:id", async (req: RequestUser, res: Response) => {
   if (!validateStringLength(req, res, "passkeyName", "Passkey name", 50)) return
@@ -1593,8 +1596,7 @@ app.patch("/api/edit-passkey/:id", async (req: RequestUser, res: Response) => {
 })
 
 app.patch("/api/edit/:messageId", async (req: RequestUser, res: Response) => {
-  if (!validateStringLength(req, res, "messageContents", "Message", 10000))
-    return
+  if (!validateStringLength(req, res, "messageContents", "Message", 10000)) return
 
   const message = await Messages.findOne({
     where: {

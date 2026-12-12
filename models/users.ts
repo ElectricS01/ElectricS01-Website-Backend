@@ -1,11 +1,4 @@
-import {
-  Column,
-  DataType,
-  HasMany,
-  HasOne,
-  Model,
-  Table
-} from "sequelize-typescript"
+import { Column, DataType, HasMany, HasOne, Model, Table } from "sequelize-typescript"
 import Friends from "../models/friends"
 import Scores from "../models/scores"
 import Passkeys from "../models/passkeys"
@@ -70,6 +63,24 @@ export default class Users extends Model {
     defaultValue: true
   })
   declare friendRequests: boolean
+
+  @Column({
+    defaultValue: true,
+    type: DataType.BOOLEAN
+  })
+  declare dmNotifications: boolean
+
+  @Column({
+    defaultValue: false,
+    type: DataType.BOOLEAN
+  })
+  declare groupNotifications: boolean
+
+  @Column({
+    defaultValue: false,
+    type: DataType.BOOLEAN
+  })
+  declare globalNotifications: boolean
 
   @Column({ defaultValue: "online" })
   declare status: string
