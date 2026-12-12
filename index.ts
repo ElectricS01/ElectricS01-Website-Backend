@@ -355,7 +355,7 @@ app.post("/api/message", async (req: RequestUser, res: Response) => {
 
   const chatAssociations = await ChatAssociations.findAll({
     include: [Users],
-    where: { chatId: chat.id }
+    where: { chatId: chat.id, userId: { [Op.ne]: req.user.id } }
   })
   for (const association of chatAssociations) {
     sendPushNotification(association.user, chat.type, {
