@@ -74,6 +74,22 @@ module.exports = {
         defaultValue: [],
         type: Sequelize.JSON
       },
+      encryption: {
+        allowNull: false,
+        defaultValue: "off",
+        type: Sequelize.STRING
+      },
+      savePrivateKey: {
+        allowNull: false,
+        defaultValue: false,
+        type: Sequelize.BOOLEAN
+      },
+      publicKey: {
+        type: Sequelize.TEXT
+      },
+      privateKey: {
+        type: Sequelize.TEXT
+      },
       createdAt: {
         allowNull: false,
         type: Sequelize.DATE

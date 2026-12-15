@@ -1,5 +1,6 @@
 import { BelongsTo, Column, DataType, ForeignKey, Model, Table } from "sequelize-typescript"
 import Users from "./users"
+import Songs from "./songs"
 
 @Table({ updatedAt: false })
 export default class Listens extends Model {
@@ -9,6 +10,13 @@ export default class Listens extends Model {
     type: DataType.INTEGER
   })
   declare userId: number
+
+  @ForeignKey(() => Songs)
+  @Column({
+    allowNull: false,
+    type: DataType.INTEGER
+  })
+  declare songId: number
 
   @Column({
     allowNull: false,
@@ -28,6 +36,14 @@ export default class Listens extends Model {
   })
   declare album: string
 
+  @Column({
+    type: DataType.STRING
+  })
+  declare service: string
+
   @BelongsTo(() => Users)
   declare user: Users
+
+  @BelongsTo(() => Songs)
+  declare song: Songs
 }

@@ -1,8 +1,13 @@
 import { Request, Response, Router } from "express"
 import { RequestUser } from "../types/express"
+
 import { validateNumber, validateString, validateStringLength } from "../lib/validator"
-import Listens from "../models/listens"
 import { broadcastUserEvent } from "../lib/websocket"
+import { createListen } from "../lib/songs"
+
+import Listens from "../models/listens"
+import Songs from "../models/songs"
+
 import { wss } from ".."
 
 const router = Router()
@@ -11,6 +16,7 @@ export default router
 
 router.get("/listens", async (req: Request, res: Response) => {
   const listens = await Listens.findAll({
+    include: [{ attributes: ["artworkBase64", "artworkMimeType"], model: Songs }],
     order: [["id", "DESC"]],
     where: {
       userId: (req as RequestUser).user.id
@@ -88,12 +94,15 @@ router.post("/scrobble", async (req: Request, res: Response) => {
   }
 
   if (event === "scrobble") {
-    await Listens.create({
-      album: req.body.album,
-      artist: req.body.artist,
-      title: req.body.track,
-      userId: user.id
-    })
+    await createListen(
+      req.body.album,
+      req.body.artist,
+      req.body.track,
+      req.body.artwork_base64 ?? null,
+      req.body.artwork_mime_type ?? null,
+      "electrics01",
+      user.id
+    )
   }
 
   await broadcastUserEvent(wss, "changeUser", user, {})
