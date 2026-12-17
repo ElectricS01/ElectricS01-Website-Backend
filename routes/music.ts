@@ -41,7 +41,7 @@ router.post("/scrobble", async (req: Request, res: Response) => {
     return
   }
 
-  if (!validateStringLength(req, res, "album", "Album", 90)) return
+  if (!validateStringLength(req, res, "album", "Album", 100)) return
   if (!validateStringLength(req, res, "track", "Track", 80)) return
   if (!validateStringLength(req, res, "artist", "Artist", 70)) return
 
