@@ -17,9 +17,7 @@ export const broadcastChatEvent = async function (
     where: { chatId }
   })
 
-  const recipientIds = new Set(
-    chatAssociations.map((association) => association.userId)
-  )
+  const recipientIds = new Set(chatAssociations.map((association) => association.userId))
 
   if (recipientIds.size === 0) {
     return
@@ -55,9 +53,7 @@ export const broadcastUserEvent = async function (
   }
 ) {
   const recipientIds =
-    eventName === "newUser" &&
-    options?.chatId !== undefined &&
-    options.chatId !== 1
+    eventName === "newUser" && options?.chatId !== undefined && options.chatId !== 1
       ? new Set(
           (
             await ChatAssociations.findAll({
@@ -72,64 +68,75 @@ export const broadcastUserEvent = async function (
     return
   }
 
-  const sendPromises = Array.from(wss.clients).map(
-    async (wsClient: WebSocket) => {
-      const recipient = (wsClient as AuthWebSocket).user
+  const sendPromises = Array.from(wss.clients).map(async (wsClient: WebSocket) => {
+    const recipient = (wsClient as AuthWebSocket).user
 
-      if (!recipient) {
-        return
+    if (!recipient) {
+      return
+    }
+
+    if (options?.excludeUserId !== undefined && recipient.id === options.excludeUserId) {
+      return
+    }
+
+    if (recipientIds && !recipientIds.has(recipient.id)) {
+      return
+    }
+
+    const friend = await Friends.findOne({
+      where: {
+        friendId: user.id,
+        userId: recipient.id
       }
+    })
 
-      if (
-        options?.excludeUserId !== undefined &&
-        recipient.id === options.excludeUserId
-      ) {
-        return
-      }
-
-      if (recipientIds && !recipientIds.has(recipient.id)) {
-        return
-      }
-
-      const friend = await Friends.findOne({
-        where: {
-          friendId: user.id,
-          userId: recipient.id
+    wsClient.send(
+      JSON.stringify({
+        [eventName]: {
+          artworkBase64: user.artworkBase64,
+          artworkMimeType: user.artworkMimeType,
+          avatar: user.avatar,
+          banner: user.banner,
+          chatId: options?.chatId,
+          description: user.description,
+          encryption: user.encryption,
+          friend: { status: friend?.status },
+          friendRequests: user.friendRequests,
+          gameName: user.gameName,
+          gameStatus: user.gameStatus,
+          id: user.id,
+          playingSince: user.playingSince,
+          publicKey: user.publicKey,
+          songAlbum: user.songAlbum,
+          songArtist: user.songArtist,
+          songDurationSeconds: user.songDurationSeconds,
+          songPaused: user.songPaused,
+          songPositionSeconds: user.songPositionSeconds,
+          songPositionUpdatedAt: user.songPositionUpdatedAt,
+          songTitle: user.songTitle,
+          status: user.status,
+          statusMessage: user.statusMessage,
+          username: user.username
         }
       })
-
-      wsClient.send(
-        JSON.stringify({
-          [eventName]: {
-            artworkBase64: user.artworkBase64,
-            artworkMimeType: user.artworkMimeType,
-            avatar: user.avatar,
-            banner: user.banner,
-            chatId: options?.chatId,
-            description: user.description,
-            encryption: user.encryption,
-            friend: { status: friend?.status },
-            friendRequests: user.friendRequests,
-            gameName: user.gameName,
-            gameStatus: user.gameStatus,
-            id: user.id,
-            playingSince: user.playingSince,
-            publicKey: user.publicKey,
-            songAlbum: user.songAlbum,
-            songArtist: user.songArtist,
-            songDurationSeconds: user.songDurationSeconds,
-            songPaused: user.songPaused,
-            songPositionSeconds: user.songPositionSeconds,
-            songPositionUpdatedAt: user.songPositionUpdatedAt,
-            songTitle: user.songTitle,
-            status: user.status,
-            statusMessage: user.statusMessage,
-            username: user.username
-          }
-        })
-      )
-    }
-  )
+    )
+  })
 
   await Promise.all(sendPromises)
+}
+
+export const broadcastSingleUserEvent = function (
+  wss: WebSocketServer,
+  userId: number,
+  payload: Record<string, unknown>
+) {
+  wss.clients.forEach((wsClient) => {
+    const { user } = wsClient as AuthWebSocket
+
+    if (!user || user.id !== userId) {
+      return
+    }
+
+    wsClient.send(JSON.stringify(payload))
+  })
 }

@@ -26,6 +26,10 @@ module.exports = {
         defaultValue: -1,
         type: Sequelize.INTEGER
       },
+      notifications: {
+        defaultValue: 0,
+        type: Sequelize.INTEGER
+      },
       createdAt: {
         allowNull: false,
         type: Sequelize.DATE
