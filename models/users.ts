@@ -98,6 +98,9 @@ export default class Users extends Model {
   @Column
   declare gameStatus: string
 
+  @Column(DataType.DATE)
+  declare gameUpdatedAt: string
+
   @Column(DataType.STRING)
   declare songTitle: string
 

@@ -15,6 +15,8 @@ import { Embed } from "./types/embeds"
 import { RequestUser } from "./types/express"
 import { AuthWebSocket } from "./types/sockets"
 import { Challenge } from "./types/challange"
+import { ChatType } from "./types/chat"
+import { EncryptionType, UserStatus } from "./types/user"
 
 import { NextFunction, Request, Response } from "express"
 
@@ -56,9 +58,9 @@ import Passkeys from "./models/passkeys"
 import Reactions from "./models/reactions"
 import EncryptedMessageKeys from "./models/encryptedMessageKeys"
 
+import "./workers/status"
+
 import * as process from "node:process"
-import { ChatType } from "./types/chat"
-import { EncryptionType, UserStatus } from "./types/user"
 
 // eslint-disable-next-line no-unused-expressions
 sequelize
@@ -2119,26 +2121,38 @@ wss.on("connection", (ws: AuthWebSocket) => {
             id: ws.user.id
           }
         })
+
+        if (!user) return
+
         if (
           socketMessage.page === "Tetris" ||
           socketMessage.page === "Collider" ||
           socketMessage.page === "TonkGame" ||
           socketMessage.page === "The Calculator"
         ) {
-          await user?.update({
-            gameName: socketMessage.page,
-            gameStatus: "Easy mode, 0 rows",
-            playingSince: Date.now()
-          })
-          if (user) ws.user = user
-          await broadcastUserEvent(wss, "changeUser", ws.user, {})
+          if (user.gameName === socketMessage.page) {
+            await user.update({
+              gameUpdatedAt: Date.now()
+            })
+            ws.user = user
+          } else {
+            await user.update({
+              gameName: socketMessage.page,
+              gameStatus: "Easy mode, 0 rows",
+              gameUpdatedAt: Date.now(),
+              playingSince: Date.now()
+            })
+            ws.user = user
+            await broadcastUserEvent(wss, "changeUser", ws.user, {})
+          }
         } else if (socketMessage.page === null) {
-          await user?.update({
+          await user.update({
             gameName: null,
             gameStatus: null,
+            gameUpdatedAt: null,
             playingSince: null
           })
-          if (user) ws.user = user
+          ws.user = user
           await broadcastUserEvent(wss, "changeUser", ws.user, {})
         }
       }
@@ -2212,36 +2226,3 @@ app.listen(port, async () => {
 
   console.log(`ElectricS01-Website-Backend listening on port ${port}`)
 })
-
-const clearExpiredFields = async () => {
-  try {
-    await Users.update(
-      {
-        artworkBase64: null,
-        artworkMimeType: null,
-        gameName: null,
-        gameStatus: null,
-        playingSince: null,
-        songAlbum: null,
-        songArtist: null,
-        songDurationSeconds: null,
-        songPaused: false,
-        songPositionSeconds: null,
-        songPositionUpdatedAt: null,
-        songTitle: null
-      },
-      {
-        where: {
-          [Op.or]: [{ songTitle: { [Op.ne]: null } }, { gameName: { [Op.ne]: null } }],
-          updatedAt: {
-            [Op.lt]: new Date(Date.now() - 30 * 60 * 1000)
-          }
-        }
-      }
-    )
-  } catch (error) {
-    console.error("Error clearing expired fields:", error)
-  }
-}
-
-setInterval(clearExpiredFields, 60 * 1000)
