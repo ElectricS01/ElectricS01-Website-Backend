@@ -66,6 +66,9 @@ module.exports = {
       statusMessage: {
         type: Sequelize.STRING
       },
+      gameStatus: {
+        type: Sequelize.STRING
+      },
       saveSwitcher: {
         defaultValue: true,
         type: Sequelize.BOOLEAN

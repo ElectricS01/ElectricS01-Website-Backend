@@ -58,7 +58,7 @@ import EncryptedMessageKeys from "./models/encryptedMessageKeys"
 
 import * as process from "node:process"
 import { ChatType } from "./types/chat"
-import { EncryptionType } from "./types/user"
+import { EncryptionType, UserStatus } from "./types/user"
 
 // eslint-disable-next-line no-unused-expressions
 sequelize
@@ -74,9 +74,7 @@ export const wss = new WebSocketServer({ port: port - 1 })
 export const challenges: Challenge[] = []
 const rpName = "ElectricS01"
 export const rpID = process.env.TS_NODE_DEV ? "localhost" : "electrics01.com"
-export const origin = process.env.TS_NODE_DEV
-  ? "http://localhost:8080"
-  : "https://electrics01.com"
+export const origin = process.env.TS_NODE_DEV ? "http://localhost:8080" : "https://electrics01.com"
 
 const postLimiter = rateLimit({
   legacyHeaders: false,
@@ -1072,6 +1070,19 @@ app.post("/api/get-user", async (req: RequestUser, res: Response) => {
   }
   if (!user.dataValues.showCreated) {
     user.dataValues.createdAt = null
+  }
+  if (user.dataValues.status !== UserStatus.Online) {
+    user.dataValues.gameName = null
+    user.dataValues.gameStatus = null
+    user.dataValues.songTitle = null
+    user.dataValues.songAlbum = null
+    user.dataValues.songArtist = null
+    user.dataValues.songDurationSeconds = null
+    user.dataValues.songPaused = false
+    user.dataValues.songPositionSeconds = null
+    user.dataValues.songPositionUpdatedAt = null
+    user.dataValues.artworkBase64 = null
+    user.dataValues.artworkMimeType = null
   }
   user.dataValues.showCreated = undefined
   res.json(user)
@@ -2097,7 +2108,7 @@ wss.on("connection", (ws: AuthWebSocket) => {
 
       ws.user = session.user
       ws.send(JSON.stringify({ authSuccess: "Token accepted." }))
-      await session.user.update({ status: "online" })
+      await session.user.update({ status: UserStatus.Online })
       await broadcastUserEvent(wss, "changeUser", ws.user, {
         excludeUserId: ws.user.id
       })
@@ -2120,9 +2131,7 @@ wss.on("connection", (ws: AuthWebSocket) => {
             playingSince: Date.now()
           })
           if (user) ws.user = user
-          await broadcastUserEvent(wss, "changeUser", ws.user, {
-            excludeUserId: ws.user.id
-          })
+          await broadcastUserEvent(wss, "changeUser", ws.user, {})
         } else if (socketMessage.page === null) {
           await user?.update({
             gameName: null,
@@ -2130,33 +2139,33 @@ wss.on("connection", (ws: AuthWebSocket) => {
             playingSince: null
           })
           if (user) ws.user = user
-          await broadcastUserEvent(wss, "changeUser", ws.user, {
-            excludeUserId: ws.user.id
-          })
+          await broadcastUserEvent(wss, "changeUser", ws.user, {})
         }
       }
     }
   })
   ws.on("close", async () => {
     if (ws.user) {
-      await ws.user.update({
-        artworkBase64: null,
-        artworkMimeType: null,
-        gameName: null,
-        gameStatus: null,
-        playingSince: null,
-        songAlbum: null,
-        songArtist: null,
-        songDurationSeconds: null,
-        songPaused: false,
-        songPositionSeconds: null,
-        songPositionUpdatedAt: null,
-        songTitle: null,
-        status: "offline"
-      })
-      await broadcastUserEvent(wss, "changeUser", ws.user, {
-        excludeUserId: ws.user.id
-      })
+      let hasOpenClient = false
+
+      for (const client of wss.clients) {
+        if (ws.user.id === (client as AuthWebSocket).user?.id) {
+          hasOpenClient = true
+          break
+        }
+      }
+
+      if (!hasOpenClient) {
+        await ws.user.update({
+          gameName: null,
+          gameStatus: null,
+          playingSince: null,
+          status: UserStatus.Offline
+        })
+        await broadcastUserEvent(wss, "changeUser", ws.user, {
+          excludeUserId: ws.user.id
+        })
+      }
     }
     console.log("Socket closed")
     ws.close()
@@ -2196,10 +2205,43 @@ app.listen(port, async () => {
       songPositionSeconds: null,
       songPositionUpdatedAt: null,
       songTitle: null,
-      status: "offline"
+      status: UserStatus.Offline
     },
     { where: {} }
   )
 
   console.log(`ElectricS01-Website-Backend listening on port ${port}`)
 })
+
+const clearExpiredFields = async () => {
+  try {
+    await Users.update(
+      {
+        artworkBase64: null,
+        artworkMimeType: null,
+        gameName: null,
+        gameStatus: null,
+        playingSince: null,
+        songAlbum: null,
+        songArtist: null,
+        songDurationSeconds: null,
+        songPaused: false,
+        songPositionSeconds: null,
+        songPositionUpdatedAt: null,
+        songTitle: null
+      },
+      {
+        where: {
+          [Op.or]: [{ songTitle: { [Op.ne]: null } }, { gameName: { [Op.ne]: null } }],
+          updatedAt: {
+            [Op.lt]: new Date(Date.now() - 30 * 60 * 1000)
+          }
+        }
+      }
+    )
+  } catch (error) {
+    console.error("Error clearing expired fields:", error)
+  }
+}
+
+setInterval(clearExpiredFields, 60 * 1000)

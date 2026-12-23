@@ -108,7 +108,9 @@ router.post("/scrobble", async (req: Request, res: Response) => {
     broadcastSingleUserEvent(wss, user.id, { newListen: listen })
   }
 
-  await broadcastUserEvent(wss, "changeUser", user, {})
+  await broadcastUserEvent(wss, "changeUser", user, {
+    excludeOffline: true
+  })
 
   return res.sendStatus(204)
 })

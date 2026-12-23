@@ -4,3 +4,10 @@ export enum EncryptionType {
   On = "on",
   Always = "always"
 }
+
+export enum UserStatus {
+  Online = "online",
+  Idle = "idle",
+  Dnd = "dnd",
+  Offline = "offline"
+}

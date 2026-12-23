@@ -2,7 +2,7 @@ import { Column, DataType, HasMany, HasOne, Model, Table } from "sequelize-types
 import Friends from "../models/friends"
 import Scores from "../models/scores"
 import Passkeys from "../models/passkeys"
-import { EncryptionType } from "../types/user"
+import { EncryptionType, UserStatus } from "../types/user"
 
 @Table
 export default class Users extends Model {
@@ -82,8 +82,12 @@ export default class Users extends Model {
   })
   declare globalNotifications: boolean
 
-  @Column({ defaultValue: "online" })
-  declare status: string
+  @Column({
+    allowNull: false,
+    defaultValue: UserStatus.Online,
+    type: DataType.STRING
+  })
+  declare status: UserStatus
 
   @Column
   declare statusMessage: string

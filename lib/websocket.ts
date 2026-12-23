@@ -5,6 +5,7 @@ import { AuthWebSocket } from "../types/sockets"
 import ChatAssociations from "../models/chatAssociations"
 import Friends from "../models/friends"
 import Users from "../models/users"
+import { UserStatus } from "../types/user"
 
 // Sends the provided event payload to all users in a chat
 export const broadcastChatEvent = async function (
@@ -50,6 +51,7 @@ export const broadcastUserEvent = async function (
   options?: {
     chatId?: number
     excludeUserId?: number
+    excludeOffline?: boolean
   }
 ) {
   const recipientIds =
@@ -68,10 +70,16 @@ export const broadcastUserEvent = async function (
     return
   }
 
+  const offline = options?.excludeOffline !== undefined && user.status === UserStatus.Offline
+
   const sendPromises = Array.from(wss.clients).map(async (wsClient: WebSocket) => {
     const recipient = (wsClient as AuthWebSocket).user
 
     if (!recipient) {
+      return
+    }
+
+    if (offline && recipient.id !== user.id) {
       return
     }
 
