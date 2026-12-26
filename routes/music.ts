@@ -95,13 +95,22 @@ router.post("/scrobble", async (req: Request, res: Response) => {
   }
 
   if (event === "scrobble") {
+    let service = "electrics01"
+
+    if (req.body.service) {
+      if (!validateStringLength(req, res, "service", "Service", 20)) return
+
+      // eslint-disable-next-line prefer-destructuring
+      service = req.body.service
+    }
+
     const listen = await createListen(
       req.body.album,
       req.body.artist,
       req.body.track,
       req.body.artwork_base64 ?? null,
       req.body.artwork_mime_type ?? null,
-      "electrics01",
+      service,
       user.id
     )
 

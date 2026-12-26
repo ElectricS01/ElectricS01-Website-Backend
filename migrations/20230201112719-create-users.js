@@ -66,8 +66,14 @@ module.exports = {
       statusMessage: {
         type: Sequelize.STRING
       },
+      gameName: {
+        type: Sequelize.STRING
+      },
       gameStatus: {
         type: Sequelize.STRING
+      },
+      playingSince: {
+        type: Sequelize.DATE
       },
       saveSwitcher: {
         defaultValue: true,
