@@ -5,28 +5,12 @@ import { validateNumber, validateString, validateStringLength } from "../lib/val
 import { broadcastSingleUserEvent, broadcastUserEvent } from "../lib/websocket"
 import { createListen } from "../lib/songs"
 
-import Listens from "../models/listens"
-import Songs from "../models/songs"
-
 import { wss } from ".."
+import { appAuth } from "../lib/auth"
 
 const router = Router()
 
-export default router
-
-router.get("/listens", async (req: Request, res: Response) => {
-  const listens = await Listens.findAll({
-    attributes: ["id", "album", "artist", "createdAt", "service", "songId", "title"],
-    include: [{ attributes: ["artworkBase64", "artworkMimeType"], model: Songs }],
-    order: [["id", "DESC"]],
-    where: {
-      userId: (req as RequestUser).user.id
-    }
-  })
-  res.json(listens)
-})
-
-router.post("/scrobble", async (req: Request, res: Response) => {
+router.post("/scrobble", appAuth, async (req: Request, res: Response) => {
   if (!validateString(req, res, "event", "Event")) return
   const { event } = req.body
   if (
@@ -123,3 +107,5 @@ router.post("/scrobble", async (req: Request, res: Response) => {
 
   return res.sendStatus(204)
 })
+
+export default router

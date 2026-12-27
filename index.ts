@@ -20,7 +20,7 @@ import { EncryptionType, UserStatus } from "./types/user"
 
 import { NextFunction, Request, Response } from "express"
 
-import auth from "./lib/auth"
+import { auth } from "./lib/auth"
 import resolveEmbeds from "./lib/resolveEmbeds"
 import { getChat, getChatUserIds, getChats } from "./lib/chat"
 import { broadcastChatEvent, broadcastUserEvent } from "./lib/websocket"
@@ -41,9 +41,11 @@ import { sendPushNotification } from "./lib/notifications"
 
 import authRoutes from "./routes/auth"
 import uploadsRoutes from "./routes/uploads"
-import musicRoutes from "./routes/music"
+import listensRoutes from "./routes/listens"
+import appAuthRoutes from "./routes/appAuth"
 import settingsRoutes from "./routes/settings"
 import notificationsRoutes from "./routes/notifications"
+import tokensRoutes from "./routes/tokens"
 
 import Messages from "./models/messages"
 import Scores from "./models/scores"
@@ -171,12 +173,14 @@ app.use(
   })
 )
 app.use("/api", authRoutes)
+app.use("/api", appAuthRoutes)
 
 app.use(auth)
 
 app.use("/api/uploads", uploadsRoutes)
 app.use("/api/notifications", notificationsRoutes)
-app.use("/api", musicRoutes)
+app.use("/api/tokens", tokensRoutes)
+app.use("/api/listens", listensRoutes)
 app.use("/api", settingsRoutes)
 
 app.post("/api/logout", async (req: RequestUser, res: Response) => {

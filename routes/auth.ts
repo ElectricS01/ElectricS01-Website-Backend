@@ -289,7 +289,6 @@ router.post("/verify-passkey", async (req: Request, res: Response) => {
     chatsList,
     notifications,
     tetris,
-    verified: true,
     ...passkey.user.toJSON(),
     emailToken: undefined,
     otpSecret: undefined,

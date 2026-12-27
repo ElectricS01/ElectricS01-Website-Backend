@@ -12,8 +12,6 @@ webPush.setVapidDetails(
 
 const router = Router()
 
-export default router
-
 router.post("/subscribe", async (req: Request, res: Response) => {
   await PushSubscriptions.create({
     auth: req.body.keys.auth,
@@ -35,3 +33,5 @@ router.post("/unsubscribe", async (req: Request, res: Response) => {
 
   return res.sendStatus(204)
 })
+
+export default router

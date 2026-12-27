@@ -50,7 +50,7 @@ export const validateString = function (
   field: string,
   display: string
 ): boolean {
-  if (!req.body[field]) {
+  if (!req.body || !req.body[field]) {
     res.status(400).json({
       message: `${display} is required`
     })

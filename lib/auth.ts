@@ -1,8 +1,9 @@
-import { NextFunction, Response } from "express"
-import { RequestUser } from "../types/express"
+import { NextFunction, Request, Response } from "express"
+import { RequestAppToken, RequestUser } from "../types/express"
 import Sessions from "../models/sessions"
 import Users from "../models/users"
 import cryptoRandomString from "crypto-random-string"
+import AppTokens from "../models/appTokens"
 
 const SESSION_LENGTH_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -19,7 +20,14 @@ export const createSession = async (
     userId
   })
 
-export default async function auth(req: RequestUser, res: Response, next: NextFunction) {
+export const createAppToken = async (userId: number, name: string): Promise<AppTokens> =>
+  await AppTokens.create({
+    name,
+    token: cryptoRandomString({ length: 128 }),
+    userId
+  })
+
+export const auth = async function auth(req: Request, res: Response, next: NextFunction) {
   const token = req.header("Authorization")
   if (!token) {
     res.status(401).send("Access denied. No token provided.")
@@ -34,7 +42,32 @@ export default async function auth(req: RequestUser, res: Response, next: NextFu
     ],
     where: { token }
   })
+
   if (!session || !session.user) {
+    if (req.path === "/api/user") {
+      const appToken = await AppTokens.findOne({
+        include: [
+          {
+            as: "user",
+            model: Users
+          }
+        ],
+        where: { token }
+      })
+
+      if (!appToken || !appToken.user) {
+        res.status(401).send("Access denied. Invalid token.")
+        return
+      }
+
+      const reqUser = req as RequestUser
+      reqUser.user = appToken.user
+      reqUser.session = appToken
+
+      next()
+      return
+    }
+
     res.status(401).send("Access denied. Invalid token.")
     return
   }
@@ -45,8 +78,38 @@ export default async function auth(req: RequestUser, res: Response, next: NextFu
     return
   }
 
-  req.user = session.user
-  req.session = session
+  const reqUser = req as RequestUser
+  reqUser.user = session.user
+  reqUser.session = session
+
   next()
-  return
+}
+
+export const appAuth = async function (req: Request, res: Response, next: NextFunction) {
+  const token = req.header("Authorization")
+  if (!token) {
+    res.status(401).send("Access denied. No app token provided.")
+    return
+  }
+
+  const appToken = await AppTokens.findOne({
+    include: [
+      {
+        as: "user",
+        model: Users
+      }
+    ],
+    where: { token }
+  })
+
+  if (!appToken || !appToken.user) {
+    res.status(401).send("Access denied. Invalid app token.")
+    return
+  }
+
+  const appReq = req as RequestAppToken
+  appReq.user = appToken.user
+  appReq.appToken = appToken
+
+  next()
 }

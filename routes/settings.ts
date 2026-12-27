@@ -13,11 +13,9 @@ import { wss } from ".."
 
 const router = Router()
 
-export default router
-
 router.get("/sessions", async (req: Request, res: Response) => {
   const sessions = await Sessions.findAll({
-    attributes: ["id", "userAgent", "createdAt", "updatedAt"],
+    attributes: ["id", "userAgent", "createdAt", "updatedAt", "expiresAt"],
     where: {
       userId: (req as RequestUser).user.id
     }
@@ -167,3 +165,5 @@ router.post("/avatar", (req: Request, res: Response) => {
       res.status(500).send("Internal server error")
     })
 })
+
+export default router
