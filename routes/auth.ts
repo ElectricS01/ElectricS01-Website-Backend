@@ -2,6 +2,7 @@ import { Request, Response, Router } from "express"
 import argon2 from "argon2"
 import cryptoRandomString from "crypto-random-string"
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server"
+import packageJson from "../package.json"
 
 import { getChats } from "../lib/chat"
 import sendVerificationEmail from "../lib/emails"
@@ -89,8 +90,10 @@ router.post("/login", async (req: Request, res: Response) => {
       otpSecret: undefined,
       password: undefined,
       privateKey: user.savePrivateKey ? user.privateKey : undefined,
+      privateKeySaved: user.privateKey?.length > 0,
       sessionId: session.id,
-      updatedAt: undefined
+      updatedAt: undefined,
+      version: packageJson.version
     })
   })
 })
@@ -168,7 +171,8 @@ router.post("/register", async (req: Request, res: Response) => {
       password: undefined,
       privateKey: undefined,
       sessionId: session.id,
-      updatedAt: undefined
+      updatedAt: undefined,
+      version: packageJson.version
     })
   })
 })
@@ -290,9 +294,12 @@ router.post("/verify-passkey", async (req: Request, res: Response) => {
     emailToken: undefined,
     otpSecret: undefined,
     password: undefined,
-    privateKey: undefined,
+    privateKey: passkey.user.savePrivateKey ? passkey.user.privateKey : undefined,
+    privateKeySaved: passkey.user.privateKey?.length > 0,
+    sessionId: session.id,
     token: session.token,
-    updatedAt: undefined
+    updatedAt: undefined,
+    version: packageJson.version
   })
 })
 
