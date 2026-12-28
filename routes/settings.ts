@@ -35,6 +35,7 @@ router.get("/passkeys", async (req: Request, res: Response) => {
 const imageProperties: string[] = ["avatar", "banner"]
 const booleanProperties: string[] = [
   "friendRequests",
+  "showListens",
   "showCreated",
   "saveSwitcher",
   "savePrivateKey",
@@ -48,6 +49,7 @@ const properties: string[] = [
   "avatar",
   "banner",
   "friendRequests",
+  "showListens",
   "showCreated",
   "saveSwitcher",
   "savePrivateKey",

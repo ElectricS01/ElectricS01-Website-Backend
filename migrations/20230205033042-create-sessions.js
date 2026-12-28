@@ -13,8 +13,13 @@ module.exports = {
         type: Sequelize.STRING
       },
       userId: {
+        type: Sequelize.INTEGER,
         allowNull: false,
-        type: Sequelize.INTEGER
+        references: {
+          model: "Users",
+          key: "id"
+        },
+        onDelete: "CASCADE"
       },
       userAgent: {
         type: Sequelize.STRING

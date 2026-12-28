@@ -63,6 +63,8 @@ import EncryptedMessageKeys from "./models/encryptedMessageKeys"
 import "./workers/status"
 
 import * as process from "node:process"
+import Listens from "./models/listens"
+import Songs from "./models/songs"
 
 // eslint-disable-next-line no-unused-expressions
 sequelize
@@ -1074,10 +1076,24 @@ app.post("/api/get-user", async (req: RequestUser, res: Response) => {
     })
     return
   }
-  if (!user.dataValues.showCreated) {
+
+  if (!user.showCreated) {
     user.dataValues.createdAt = null
   }
-  if (user.dataValues.status !== UserStatus.Online) {
+
+  if (user.showListens) {
+    user.dataValues.listens = await Listens.findAll({
+      attributes: ["id", "album", "artist", "createdAt", "service", "songId", "title"],
+      include: [{ attributes: ["artworkBase64", "artworkMimeType"], model: Songs }],
+      limit: 5,
+      order: [["id", "DESC"]],
+      where: {
+        userId: user.id
+      }
+    })
+  }
+
+  if (user.status !== UserStatus.Online) {
     user.dataValues.gameName = null
     user.dataValues.gameStatus = null
     user.dataValues.songTitle = null
@@ -1095,6 +1111,12 @@ app.post("/api/get-user", async (req: RequestUser, res: Response) => {
 })
 
 app.post("/api/friend/:userId", async (req: RequestUser, res: Response) => {
+  if (!req.params.userId) {
+    res.status(400).json({
+      message: "User id is required"
+    })
+    return
+  }
   if (req.user.id === parseInt(req.params.userId ?? "", 10)) {
     res.status(400).json({
       message: "You can't friend yourself"

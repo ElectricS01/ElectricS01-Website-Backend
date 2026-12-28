@@ -3,6 +3,7 @@ import Friends from "../models/friends"
 import Scores from "../models/scores"
 import Passkeys from "../models/passkeys"
 import { EncryptionType, UserStatus } from "../types/user"
+import Listens from "./listens"
 
 @Table
 export default class Users extends Model {
@@ -134,12 +135,13 @@ export default class Users extends Model {
   @Column(DataType.DATE)
   declare playingSince: string
 
-  @Column({
-    defaultValue: true
-  })
+  @Column({ defaultValue: true, type: DataType.BOOLEAN })
   declare showCreated: boolean
 
-  @Column({ defaultValue: true })
+  @Column({ defaultValue: true, type: DataType.BOOLEAN })
+  declare showListens: boolean
+
+  @Column({ defaultValue: true, type: DataType.BOOLEAN })
   declare saveSwitcher: boolean
 
   @Column({
@@ -149,7 +151,7 @@ export default class Users extends Model {
   })
   declare encryption: EncryptionType
 
-  @Column({ defaultValue: false })
+  @Column({ defaultValue: false, type: DataType.BOOLEAN })
   declare savePrivateKey: boolean
 
   @Column(DataType.TEXT)
@@ -166,6 +168,9 @@ export default class Users extends Model {
 
   @HasMany(() => Scores, "userId")
   declare tetris: Scores[]
+
+  @HasMany(() => Listens, "userId")
+  declare listens: Listens[]
 
   @HasMany(() => Passkeys, "userId")
   declare passkeys: Passkeys[]

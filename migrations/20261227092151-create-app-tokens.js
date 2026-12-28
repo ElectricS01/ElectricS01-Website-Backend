@@ -34,21 +34,8 @@ module.exports = {
         type: Sequelize.DATE
       }
     })
-    await queryInterface.changeColumn("Sessions", "userId", {
-      type: Sequelize.INTEGER,
-      allowNull: false,
-      references: {
-        model: "Users",
-        key: "id"
-      },
-      onDelete: "CASCADE"
-    })
   },
-  async down(queryInterface, Sequelize) {
+  async down(queryInterface) {
     await queryInterface.dropTable("AppTokens")
-    await queryInterface.changeColumn("Sessions", "userId", {
-      allowNull: false,
-      type: Sequelize.INTEGER
-    })
   }
 }
