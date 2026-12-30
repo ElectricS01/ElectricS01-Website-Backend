@@ -1,9 +1,11 @@
 import { Op } from "sequelize"
 import Users from "../models/users"
 
-const expiry = new Date(Date.now() - 30 * 60_000)
-
 const clearExpiredFields = async () => {
+  console.log("[clearExpiredFields]: Starting")
+
+  const expiry = new Date(Date.now() - 30 * 60_000)
+
   try {
     await Users.update(
       {
@@ -40,6 +42,8 @@ const clearExpiredFields = async () => {
   } catch (error) {
     console.error("Error clearing expired fields:", error)
   }
+
+  console.log("[clearExpiredFields]: Finished")
 }
 
 setInterval(clearExpiredFields, 60_000)
